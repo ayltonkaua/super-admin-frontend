@@ -1,59 +1,62 @@
 /**
- * Dashboard Page - Super Admin
+ * Dashboard Executivo da Rede — Central Regional - Chamada Diária
+ *
+ * Exibe indicadores consolidados sem limite de 1000 linhas (via RPC SQL):
+ * Frequência Hoje/Mês, Alunos em Risco LDB/Pé-de-Meia, Busca Ativa, Desempenho SIEPE,
+ * Central de Alertas Prioritários, Tendência 14 dias, Comparativo de Escolas e Exportação PDF/Excel.
  */
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { superAdminApi, DashboardStats, clearToken } from '@/lib/api';
 import {
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    CartesianGrid,
+    ReferenceLine,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
+import {
+    Activity,
+    AlertTriangle,
+    ArrowUpRight,
+    BarChart3,
     Building2,
-    Users,
+    FileDown,
+    FileSpreadsheet,
     GraduationCap,
-    BookOpen,
-    Clock,
-    AlertCircle,
-    CheckCircle2,
-    XCircle,
-    LogOut,
-    Shield,
+    HeartHandshake,
+    Loader2,
+    ShieldAlert,
+    TrendingUp,
 } from 'lucide-react';
-
-function StatCard({
-    title,
-    value,
-    icon: Icon,
-    color,
-    subtitle,
-}: {
-    title: string;
-    value: number;
-    icon: React.ElementType;
-    color: string;
-    subtitle?: string;
-}) {
-    return (
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between">
-                <div>
-                    <p className="text-sm font-medium text-gray-500">{title}</p>
-                    <p className="text-3xl font-bold text-gray-900 mt-1">{value}</p>
-                    {subtitle && <p className="text-xs text-gray-400 mt-1">{subtitle}</p>}
-                </div>
-                <div className={`p-3 rounded-xl ${color}`}>
-                    <Icon className="w-6 h-6 text-white" />
-                </div>
-            </div>
-        </div>
-    );
-}
+import {
+    getStoredUser,
+    superAdminApi,
+    type DashboardStats,
+} from '@/lib/api';
+import { CentralLayout } from '@/components/CentralLayout';
+import { exportRegionalExcel, exportRegionalPdf } from '@/lib/exportReports';
 
 export function DashboardPage() {
     const navigate = useNavigate();
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [loading, setLoading] = useState(true);
+    const [exportingPdf, setExportingPdf] = useState(false);
+
+    const user = getStoredUser();
+    const scopeLabel =
+        user?.role === 'gerencia' && user.gerencias?.[0]
+            ? user.gerencias[0].nome
+            : 'Todas as Escolas da Rede';
 
     useEffect(() => {
-        async function fetch() {
+        async function load() {
+            setLoading(true);
             try {
                 const data = await superAdminApi.getStats();
                 setStats(data);
@@ -63,134 +66,475 @@ export function DashboardPage() {
                 setLoading(false);
             }
         }
-        fetch();
+        load();
     }, [navigate]);
 
-    const handleLogout = () => {
-        clearToken();
-        navigate('/login');
+    const handleExportPdf = async () => {
+        if (!stats || exportingPdf) return;
+        setExportingPdf(true);
+        try {
+            await exportRegionalPdf(stats, scopeLabel);
+        } finally {
+            setExportingPdf(false);
+        }
     };
 
-    if (loading) {
+    if (loading || !stats) {
         return (
-            <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-violet-600" />
-            </div>
+            <CentralLayout title="Visão Geral da Rede" subtitle={scopeLabel}>
+                <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-500">
+                    <Loader2 className="h-8 w-8 animate-spin text-brand" />
+                    <p className="text-sm font-medium">Consolidando indicadores da rede...</p>
+                </div>
+            </CentralLayout>
         );
     }
 
-    if (!stats) return null;
+    const trendData = (stats.tendencia7dias || []).map((d) => ({
+        name: d.label,
+        frequencia: d.percentual,
+        presencas: d.presencas,
+        faltas: d.faltas,
+    }));
+
+    const compChartData = (stats.comparativoEscolas || []).slice(0, 10).map((e) => ({
+        nome: e.nome.length > 18 ? `${e.nome.slice(0, 18)}…` : e.nome,
+        fullNome: e.nome,
+        mes: e.percentualMes,
+        siepe: e.percentualSiepe ?? 0,
+    }));
+
+    const escolasAbaixo75 = (stats.comparativoEscolas || []).filter(
+        (e) => e.percentualMes > 0 && e.percentualMes < 75
+    );
 
     return (
-        <div className="min-h-screen bg-slate-50">
-            {/* Header */}
-            <header className="bg-white border-b sticky top-0 z-10">
-                <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-violet-100 rounded-xl">
-                            <Shield className="w-6 h-6 text-violet-600" />
-                        </div>
-                        <div>
-                            <h1 className="font-bold text-xl text-gray-900">Super Admin</h1>
-                            <p className="text-xs text-gray-500">ChamadaDiária</p>
-                        </div>
-                    </div>
+        <CentralLayout
+            title="Visão Geral da Rede"
+            subtitle={`Central Regional — Chamada Diária · ${scopeLabel}`}
+            actions={
+                <>
                     <button
-                        onClick={handleLogout}
-                        className="flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors"
+                        type="button"
+                        onClick={() => exportRegionalExcel(stats)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                     >
-                        <LogOut className="w-5 h-5" />
-                        <span className="text-sm font-medium">Sair</span>
+                        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                        Excel / CSV
                     </button>
-                </div>
-            </header>
-
-            {/* Content */}
-            <main className="max-w-7xl mx-auto px-4 py-8">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">Dashboard</h2>
-
-                {/* Stats Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                    <StatCard
-                        title="Total de Escolas"
-                        value={stats.totalEscolas}
-                        icon={Building2}
-                        color="bg-blue-500"
+                    <button
+                        type="button"
+                        onClick={handleExportPdf}
+                        disabled={exportingPdf}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-container transition-colors disabled:opacity-60"
+                    >
+                        {exportingPdf ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                            <FileDown className="h-4 w-4" />
+                        )}
+                        Relatório PDF
+                    </button>
+                </>
+            }
+        >
+            <div className="space-y-6">
+                {/* Faixa de 6 KPIs Executivos */}
+                <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <KpiCard
+                        title="Frequência Hoje"
+                        value={`${stats.percentualFrequenciaHoje}%`}
+                        subtitle={`${stats.turmasComChamadaHoje}/${stats.totalTurmas} turmas com chamada · ${stats.presencasHoje}P / ${stats.faltasHoje}F`}
+                        icon={Activity}
+                        accent={stats.percentualFrequenciaHoje >= 75 ? 'emerald' : 'amber'}
                     />
-                    <StatCard
-                        title="Total de Alunos"
-                        value={stats.totalAlunos}
+                    <KpiCard
+                        title="Frequência no Mês"
+                        value={`${stats.percentualFrequenciaMes}%`}
+                        subtitle={`${stats.presencasMes.toLocaleString('pt-BR')} presentes · ${stats.justificadasMes.toLocaleString('pt-BR')} justificadas`}
+                        icon={BarChart3}
+                        accent={stats.percentualFrequenciaMes >= 75 ? 'brand' : 'red'}
+                    />
+                    <KpiCard
+                        title="Alunos em Risco LDB (< 75%)"
+                        value={stats.alunosEmRisco.toLocaleString('pt-BR')}
+                        subtitle={`${stats.alunosRiscoPeDeMeia} beneficiário(s) Pé-de-Meia abaixo de 80%`}
+                        icon={ShieldAlert}
+                        accent={stats.alunosEmRisco > 0 ? 'red' : 'emerald'}
+                    />
+                    <KpiCard
+                        title="Busca Ativa Escolar"
+                        value={`${stats.buscaAtiva.abertos} ativos`}
+                        subtitle={`${stats.buscaAtiva.recuperados} recuperados (${stats.buscaAtiva.taxaRecuperacao}%) · ${stats.buscaAtiva.criticosSemContato} sem 1º contato`}
+                        icon={HeartHandshake}
+                        accent={stats.buscaAtiva.criticosSemContato > 0 ? 'amber' : 'emerald'}
+                    />
+                    <KpiCard
+                        title="Média Acadêmica da Rede"
+                        value={
+                            stats.desempenho.mediaRede !== null
+                                ? stats.desempenho.mediaRede.toFixed(1).replace('.', ',')
+                                : '—'
+                        }
+                        subtitle={`${stats.desempenho.percentualNotasAbaixo6}% das notas abaixo de 6,0 (${stats.desempenho.alunosComNotas} alunos)`}
                         icon={GraduationCap}
-                        color="bg-emerald-500"
+                        accent={
+                            stats.desempenho.mediaRede !== null && stats.desempenho.mediaRede >= 6
+                                ? 'brand'
+                                : 'amber'
+                        }
                     />
-                    <StatCard
-                        title="Total de Usuários"
-                        value={stats.totalUsuarios}
-                        icon={Users}
-                        color="bg-violet-500"
+                    <KpiCard
+                        title="Rede Monitorada"
+                        value={`${stats.escolasAtivas} escola(s)`}
+                        subtitle={`${stats.totalAlunos.toLocaleString('pt-BR')} alunos ativos · ${stats.totalTurmas} turmas · ${stats.escolasPendentes} pendente(s)`}
+                        icon={Building2}
+                        accent="slate"
                     />
-                    <StatCard
-                        title="Chamadas Hoje"
-                        value={stats.chamadasHoje}
-                        icon={Clock}
-                        color="bg-amber-500"
-                    />
-                </div>
+                </section>
 
-                {/* Schools Status */}
-                <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-8">
-                    <h3 className="font-semibold text-gray-900 mb-4">Status das Escolas</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <Link
-                            to="/escolas?status=pendente"
-                            className="flex items-center gap-4 p-4 bg-amber-50 rounded-xl hover:bg-amber-100 transition-colors"
-                        >
-                            <AlertCircle className="w-8 h-8 text-amber-600" />
-                            <div>
-                                <p className="text-2xl font-bold text-amber-700">
-                                    {stats.escolasPendentes}
-                                </p>
-                                <p className="text-sm text-amber-600">Pendentes</p>
+                {/* Central de Alertas Prioritários */}
+                {(stats.escolasSemChamadaHoje.length > 0 ||
+                    escolasAbaixo75.length > 0 ||
+                    stats.buscaAtiva.criticosSemContato > 0) && (
+                    <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {stats.escolasSemChamadaHoje.length > 0 && (
+                            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="p-2 rounded-xl bg-amber-100 text-amber-700">
+                                        <AlertTriangle className="h-4 w-4" />
+                                    </div>
+                                    <div>
+                                        <h2 className="font-headline text-sm font-bold text-amber-950">
+                                            Escolas sem chamada registrada hoje ({stats.escolasSemChamadaHoje.length})
+                                        </h2>
+                                        <p className="text-xs text-amber-800/80">
+                                            Clique em uma unidade para inspecionar a adesão por turma.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    {stats.escolasSemChamadaHoje.slice(0, 8).map((e) => (
+                                        <Link
+                                            key={e.id}
+                                            to={`/escolas/${e.id}`}
+                                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-brand hover:text-brand transition-colors"
+                                        >
+                                            {e.nome}
+                                            <ArrowUpRight className="h-3.5 w-3.5" />
+                                        </Link>
+                                    ))}
+                                </div>
                             </div>
-                        </Link>
-                        <Link
-                            to="/escolas?status=aprovada"
-                            className="flex items-center gap-4 p-4 bg-emerald-50 rounded-xl hover:bg-emerald-100 transition-colors"
-                        >
-                            <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                            <div>
-                                <p className="text-2xl font-bold text-emerald-700">
-                                    {stats.escolasAtivas}
-                                </p>
-                                <p className="text-sm text-emerald-600">Ativas</p>
+                        )}
+
+                        {(escolasAbaixo75.length > 0 || stats.buscaAtiva.criticosSemContato > 0) && (
+                            <div className="rounded-2xl border border-red-200 bg-red-50/70 p-5 space-y-3">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="p-2 rounded-xl bg-red-100 text-red-700">
+                                        <ShieldAlert className="h-4 w-4" />
+                                    </div>
+                                    <div>
+                                        <h2 className="font-headline text-sm font-bold text-red-950">
+                                            Alertas Críticos de Frequência & Busca Ativa
+                                        </h2>
+                                        <p className="text-xs text-red-800/80">
+                                            {stats.buscaAtiva.criticosSemContato} caso(s) de alto risco aguardando primeiro contato na rede.
+                                        </p>
+                                    </div>
+                                </div>
+                                {escolasAbaixo75.length > 0 && (
+                                    <div className="flex flex-wrap gap-2">
+                                        {escolasAbaixo75.map((e) => (
+                                            <Link
+                                                key={e.id}
+                                                to={`/escolas/${e.id}`}
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100/50 transition-colors"
+                                            >
+                                                {e.nome} ({e.percentualMes}%)
+                                                <ArrowUpRight className="h-3.5 w-3.5" />
+                                            </Link>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
-                        </Link>
-                        <Link
-                            to="/escolas?status=rejeitada"
-                            className="flex items-center gap-4 p-4 bg-red-50 rounded-xl hover:bg-red-100 transition-colors"
-                        >
-                            <XCircle className="w-8 h-8 text-red-600" />
+                        )}
+                    </section>
+                )}
+
+                {/* Gráficos: Tendência 14 dias + Barreiras Busca Ativa */}
+                <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div className="lg:col-span-2 cr-card p-6">
+                        <div className="flex items-center justify-between mb-5">
                             <div>
-                                <p className="text-2xl font-bold text-red-700">
-                                    {stats.escolasRejeitadas}
+                                <h2 className="font-headline text-base font-bold text-slate-900">
+                                    Evolução Diária de Frequência (14 dias)
+                                </h2>
+                                <p className="text-xs text-slate-500">
+                                    Percentual consolidado com faltas justificadas contabilizadas · Linha tracejada = Meta LDB 75%
                                 </p>
-                                <p className="text-sm text-red-600">Rejeitadas</p>
                             </div>
-                        </Link>
+                            <div className="p-2 rounded-xl bg-brand-soft text-brand">
+                                <TrendingUp className="h-5 w-5" />
+                            </div>
+                        </div>
+
+                        <ResponsiveContainer width="100%" height={260}>
+                            <AreaChart data={trendData} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="crFreqGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#004687" stopOpacity={0.28} />
+                                        <stop offset="95%" stopColor="#004687" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} />
+                                <YAxis domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+                                <ReferenceLine y={75} stroke="#dc2626" strokeDasharray="4 4" />
+                                <Tooltip
+                                    contentStyle={{
+                                        borderRadius: '12px',
+                                        border: '1px solid #e2e8f0',
+                                        boxShadow: '0 6px 20px rgba(15,23,42,0.08)',
+                                    }}
+                                    formatter={(value: any) => [`${value}%`, 'Frequência']}
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey="frequencia"
+                                    stroke="#004687"
+                                    strokeWidth={2.5}
+                                    fill="url(#crFreqGrad)"
+                                    dot={{ fill: '#004687', r: 3.5 }}
+                                    activeDot={{ r: 5.5 }}
+                                />
+                            </AreaChart>
+                        </ResponsiveContainer>
                     </div>
-                </div>
 
-                {/* Turmas */}
-                <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                    <div className="flex items-center gap-3">
-                        <BookOpen className="w-6 h-6 text-violet-500" />
+                    {/* Principais Barreiras da Busca Ativa */}
+                    <div className="cr-card p-6 flex flex-col justify-between">
                         <div>
-                            <p className="text-sm text-gray-500">Total de Turmas</p>
-                            <p className="text-2xl font-bold text-gray-900">{stats.totalTurmas}</p>
+                            <h2 className="font-headline text-base font-bold text-slate-900">
+                                Principais Barreiras de Evasão
+                            </h2>
+                            <p className="text-xs text-slate-500 mb-4">
+                                Motivos registrados nos casos de Busca Ativa da rede
+                            </p>
+
+                            {stats.buscaAtiva.barreiras.length === 0 ? (
+                                <p className="py-12 text-center text-xs text-slate-400">
+                                    Nenhuma barreira registrada ainda.
+                                </p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {stats.buscaAtiva.barreiras.map((b) => {
+                                        const maxQtd = stats.buscaAtiva.barreiras[0]?.quantidade || 1;
+                                        const pct = Math.round((b.quantidade / maxQtd) * 100);
+                                        return (
+                                            <div key={b.barreira}>
+                                                <div className="flex items-center justify-between text-xs mb-1">
+                                                    <span className="font-medium text-slate-700 truncate pr-2">
+                                                        {b.barreira}
+                                                    </span>
+                                                    <span className="font-mono font-bold text-slate-900 tabular-nums">
+                                                        {b.quantidade}
+                                                    </span>
+                                                </div>
+                                                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                                                    <div
+                                                        className="h-full rounded-full bg-brand"
+                                                        style={{ width: `${pct}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                            <span>Total de casos: <strong className="text-slate-800">{stats.buscaAtiva.total}</strong></span>
+                            <span className="font-semibold text-emerald-700">
+                                {stats.buscaAtiva.taxaRecuperacao}% recuperados
+                            </span>
                         </div>
                     </div>
-                </div>
-            </main>
+                </section>
+
+                {/* Comparativo Direto das Escolas */}
+                <section className="cr-card overflow-hidden">
+                    <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 className="font-headline text-base font-bold text-slate-900">
+                                Quadro Comparativo das Unidades Escolares
+                            </h2>
+                            <p className="text-xs text-slate-500">
+                                Clique em qualquer escola para abrir o Raio-X 360° em 6 abas
+                            </p>
+                        </div>
+                        <Link
+                            to="/escolas"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                        >
+                            Gerenciar todas as escolas
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+
+                    {compChartData.length > 0 && (
+                        <div className="px-6 pt-5 pb-2 border-b border-slate-100">
+                            <ResponsiveContainer width="100%" height={200}>
+                                <BarChart data={compChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                                    <XAxis dataKey="nome" tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} />
+                                    <YAxis domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+                                    <ReferenceLine y={75} stroke="#dc2626" strokeDasharray="4 4" />
+                                    <Tooltip formatter={(v: any, name: any) => [`${v}%`, name === 'mes' ? 'Freq. Mês' : 'Freq. SIEPE']} />
+                                    <Bar dataKey="mes" name="mes" fill="#004687" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                                    <Bar dataKey="siepe" name="siepe" fill="#0EA5E9" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    )}
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-slate-50/80 border-b border-slate-100">
+                                <tr>
+                                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Escola
+                                    </th>
+                                    <th className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Alunos
+                                    </th>
+                                    <th className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Freq. Mês
+                                    </th>
+                                    <th className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        SIEPE Oficial
+                                    </th>
+                                    <th className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Risco LDB
+                                    </th>
+                                    <th className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Busca Ativa
+                                    </th>
+                                    <th className="px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Média Notas
+                                    </th>
+                                    <th className="px-5 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        Ação
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {stats.comparativoEscolas.map((escola) => (
+                                    <tr key={escola.id} className="hover:bg-slate-50/70 transition-colors">
+                                        <td className="px-5 py-3.5 font-semibold text-slate-900">
+                                            {escola.nome}
+                                        </td>
+                                        <td className="px-4 py-3.5 text-center font-mono text-xs text-slate-600 tabular-nums">
+                                            {escola.totalAlunos}
+                                        </td>
+                                        <td className="px-4 py-3.5 text-center">
+                                            <span
+                                                className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                                                    escola.percentualMes >= 85
+                                                        ? 'bg-emerald-50 text-emerald-700'
+                                                        : escola.percentualMes >= 75
+                                                          ? 'bg-sky-50 text-sky-700'
+                                                          : 'bg-red-50 text-red-700'
+                                                }`}
+                                            >
+                                                {escola.percentualMes}%
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-slate-700 tabular-nums">
+                                            {escola.percentualSiepe !== null ? `${escola.percentualSiepe}%` : '—'}
+                                        </td>
+                                        <td className="px-4 py-3.5 text-center">
+                                            <span
+                                                className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                                                    escola.alunosRiscoLdb > 0
+                                                        ? 'bg-red-50 text-red-700'
+                                                        : 'bg-emerald-50 text-emerald-700'
+                                                }`}
+                                            >
+                                                {escola.alunosRiscoLdb}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3.5 text-center font-mono text-xs text-slate-700 tabular-nums">
+                                            {escola.casosBuscaAtivaAbertos} abertos
+                                        </td>
+                                        <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-slate-800 tabular-nums">
+                                            {escola.mediaNotas !== null
+                                                ? escola.mediaNotas.toFixed(1).replace('.', ',')
+                                                : '—'}
+                                        </td>
+                                        <td className="px-5 py-3.5 text-right">
+                                            <Link
+                                                to={`/escolas/${escola.id}`}
+                                                className="inline-flex items-center gap-1 rounded-lg bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white transition-colors"
+                                            >
+                                                Raio-X 360°
+                                                <ArrowUpRight className="h-3.5 w-3.5" />
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {stats.comparativoEscolas.length === 0 && (
+                                    <tr>
+                                        <td colSpan={8} className="px-6 py-12 text-center text-xs text-slate-400">
+                                            Nenhuma escola ativa vinculada ao escopo atual.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </CentralLayout>
+    );
+}
+
+function KpiCard({
+    title,
+    value,
+    subtitle,
+    icon: Icon,
+    accent,
+}: {
+    title: string;
+    value: string;
+    subtitle: string;
+    icon: React.ElementType;
+    accent: 'brand' | 'emerald' | 'amber' | 'red' | 'slate';
+}) {
+    const styles = {
+        brand: 'bg-brand-soft text-brand',
+        emerald: 'bg-emerald-50 text-emerald-700',
+        amber: 'bg-amber-50 text-amber-700',
+        red: 'bg-red-50 text-red-700',
+        slate: 'bg-slate-100 text-slate-700',
+    };
+
+    return (
+        <div className="cr-kpi flex items-start justify-between gap-3">
+            <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {title}
+                </p>
+                <p className="mt-1.5 font-headline text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+                    {value}
+                </p>
+                <p className="mt-1 text-xs text-slate-500 line-clamp-2">{subtitle}</p>
+            </div>
+            <div className={`p-2.5 rounded-xl shrink-0 ${styles[accent]}`}>
+                <Icon className="h-5 w-5" />
+            </div>
         </div>
     );
 }

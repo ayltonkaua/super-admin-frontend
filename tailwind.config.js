@@ -4,20 +4,24 @@ export default {
     theme: {
         extend: {
             colors: {
-                primary: {
-                    50: '#f5f3ff',
-                    100: '#ede9fe',
-                    200: '#ddd6fe',
-                    300: '#c4b5fd',
-                    400: '#a78bfa',
-                    500: '#8b5cf6',
-                    600: '#7c3aed',
-                    700: '#6d28d9',
-                    800: '#5b21b6',
-                    900: '#4c1d95',
+                brand: {
+                    DEFAULT: '#004687',
+                    container: '#1D5EA8',
+                    dark: '#0B192C',
+                    soft: '#EEF4FF',
                 },
+                surface: {
+                    DEFAULT: '#F9F9FF',
+                    card: '#FFFFFF',
+                    low: '#F3F4F8',
+                },
+            },
+            fontFamily: {
+                sans: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                headline: ['"Wix Madefor Display"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                mono: ['"Source Code Pro"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
             },
         },
     },
     plugins: [],
-}
+};

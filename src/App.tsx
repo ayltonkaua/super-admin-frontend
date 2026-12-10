@@ -1,5 +1,5 @@
 /**
- * App - Super Admin Frontend
+ * App — Central Regional - Chamada Diária
  */
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
@@ -8,6 +8,9 @@ import { getToken } from '@/lib/api';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { EscolasPage } from '@/pages/EscolasPage';
+import { RankingPage } from '@/pages/RankingPage';
+import { EscolaDetailPage } from '@/pages/EscolaDetailPage';
+import { GerenciasPage } from '@/pages/GerenciasPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
     const token = getToken();
@@ -35,6 +38,30 @@ export default function App() {
                     element={
                         <ProtectedRoute>
                             <EscolasPage />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/escolas/:id"
+                    element={
+                        <ProtectedRoute>
+                            <EscolaDetailPage />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/ranking"
+                    element={
+                        <ProtectedRoute>
+                            <RankingPage />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/gerencias"
+                    element={
+                        <ProtectedRoute>
+                            <GerenciasPage />
                         </ProtectedRoute>
                     }
                 />
