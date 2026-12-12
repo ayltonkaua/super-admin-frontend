@@ -122,7 +122,7 @@ export function EscolaDetailPage() {
     };
 
     const filteredRiskStudents = useMemo(() => {
-        if (!dashboard) return [];
+        if (!dashboard || !Array.isArray(dashboard.alunosRisco)) return [];
         const q = riskSearch.trim().toLowerCase();
         return dashboard.alunosRisco.filter((a) => {
             if (riskFilter === 'ldb' && !a.risco_ldb) return false;
@@ -145,18 +145,92 @@ export function EscolaDetailPage() {
         );
     }
 
-    const {
-        escola,
-        stats,
-        frequencia,
-        turmasFrequencia,
-        tendencia30dias,
-        buscaAtiva,
-        desempenho,
-        atestados,
-        programasSociais,
-        operacao,
-    } = dashboard;
+    const escola = dashboard.escola;
+    const rawStats = (dashboard.stats || {}) as Partial<EscolaDashboard['stats']>;
+    const stats: EscolaDashboard['stats'] = {
+        totalAlunos: rawStats.totalAlunos ?? 0,
+        totalTurmas: rawStats.totalTurmas ?? 0,
+        totalDisciplinas: rawStats.totalDisciplinas ?? 0,
+        totalUsuarios: rawStats.totalUsuarios ?? 0,
+        anoLetivoAtivo: rawStats.anoLetivoAtivo ?? null,
+        turmasComChamadaHoje: rawStats.turmasComChamadaHoje ?? 0,
+        taxaAdesaoHoje: rawStats.taxaAdesaoHoje ?? 0,
+        alunosRiscoLdb: rawStats.alunosRiscoLdb ?? 0,
+        mediaSiepe: rawStats.mediaSiepe ?? null,
+    };
+    const rawFreq = (dashboard.frequencia || {}) as Partial<EscolaDashboard['frequencia']>;
+    const frequencia: EscolaDashboard['frequencia'] = {
+        percentualMes: rawFreq.percentualMes ?? 0,
+        presencasMes: rawFreq.presencasMes ?? 0,
+        justificadasMes: rawFreq.justificadasMes ?? 0,
+        faltasMes: rawFreq.faltasMes ?? 0,
+        percentualHoje: rawFreq.percentualHoje ?? 0,
+        presencasHoje: rawFreq.presencasHoje ?? 0,
+        justificadasHoje: rawFreq.justificadasHoje ?? 0,
+        faltasHoje: rawFreq.faltasHoje ?? 0,
+    };
+    const turmasFrequencia = Array.isArray(dashboard.turmasFrequencia) ? dashboard.turmasFrequencia : [];
+    const tendencia30dias = Array.isArray(dashboard.tendencia30dias) ? dashboard.tendencia30dias : [];
+    const rawBa = (dashboard.buscaAtiva || {}) as Partial<EscolaDashboard['buscaAtiva']>;
+    const buscaAtiva: EscolaDashboard['buscaAtiva'] = {
+        total: rawBa.total ?? 0,
+        abertos: rawBa.abertos ?? 0,
+        emAcompanhamento: rawBa.emAcompanhamento ?? 0,
+        recuperados: rawBa.recuperados ?? 0,
+        fechados: rawBa.fechados ?? 0,
+        criticosSemContato: rawBa.criticosSemContato ?? 0,
+        taxaRecuperacao: rawBa.taxaRecuperacao ?? 0,
+        barreiras: Array.isArray(rawBa.barreiras) ? rawBa.barreiras : [],
+        casosRecentes: Array.isArray(rawBa.casosRecentes) ? rawBa.casosRecentes : [],
+    };
+    const rawDes = (dashboard.desempenho || {}) as Partial<EscolaDashboard['desempenho']>;
+    const desempenho: EscolaDashboard['desempenho'] = {
+        mediaGeral: rawDes.mediaGeral ?? null,
+        totalNotas: rawDes.totalNotas ?? 0,
+        taxaAprovacao: rawDes.taxaAprovacao ?? null,
+        disciplinas: Array.isArray(rawDes.disciplinas) ? rawDes.disciplinas : [],
+        evolucaoTrimestres: Array.isArray(rawDes.evolucaoTrimestres) ? rawDes.evolucaoTrimestres : [],
+    };
+    const rawAt = (dashboard.atestados || {}) as Partial<EscolaDashboard['atestados']>;
+    const atestados: EscolaDashboard['atestados'] = {
+        total: rawAt.total ?? 0,
+        aprovados: rawAt.aprovados ?? 0,
+        pendentes: rawAt.pendentes ?? 0,
+        rejeitados: rawAt.rejeitados ?? 0,
+    };
+    const rawProg = (dashboard.programasSociais || {}) as Partial<EscolaDashboard['programasSociais']>;
+    const programasSociais: EscolaDashboard['programasSociais'] = {
+        bolsaFamilia: rawProg.bolsaFamilia ?? 0,
+        peDeMeia: rawProg.peDeMeia ?? 0,
+        peDeMeiaEmRisco: rawProg.peDeMeiaEmRisco ?? 0,
+        transporteEscolar: rawProg.transporteEscolar ?? 0,
+        passeLivre: rawProg.passeLivre ?? 0,
+    };
+    const rawW = (dashboard.operacao?.whatsbot || {}) as Partial<EscolaDashboard['operacao']['whatsbot']>;
+    const rawS = (dashboard.operacao?.siepe || {}) as Partial<EscolaDashboard['operacao']['siepe']>;
+    const operacao: EscolaDashboard['operacao'] = {
+        whatsbot: {
+            configurado: rawW.configurado ?? false,
+            autoFaltaDiaria: rawW.autoFaltaDiaria ?? false,
+            envios30d: rawW.envios30d ?? 0,
+            erros30d: rawW.erros30d ?? 0,
+            justificativas30d: rawW.justificativas30d ?? 0,
+            atendimentos30d: rawW.atendimentos30d ?? 0,
+        },
+        siepe: {
+            ultimaSync: rawS.ultimaSync ?? null,
+            turmasSincronizadas: rawS.turmasSincronizadas ?? 0,
+            alunosComMapa: rawS.alunosComMapa ?? 0,
+            logsRecentes: Array.isArray(rawS.logsRecentes) ? rawS.logsRecentes : [],
+        },
+        equipePorPerfil: Array.isArray(dashboard.operacao?.equipePorPerfil)
+            ? dashboard.operacao.equipePorPerfil
+            : [],
+    };
+    const mediaGeralNum =
+        desempenho.mediaGeral !== null && desempenho.mediaGeral !== undefined && Number.isFinite(Number(desempenho.mediaGeral))
+            ? Number(desempenho.mediaGeral)
+            : null;
 
     return (
         <CentralLayout
@@ -275,8 +349,8 @@ export function EscolaDetailPage() {
                             <MiniKpi
                                 label="Média Notas"
                                 value={
-                                    desempenho.mediaGeral !== null
-                                        ? desempenho.mediaGeral.toFixed(1).replace('.', ',')
+                                    mediaGeralNum !== null
+                                        ? mediaGeralNum.toFixed(1).replace('.', ',')
                                         : '—'
                                 }
                                 sub={
@@ -555,8 +629,8 @@ export function EscolaDetailPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <MiniKpi
                                 label="Média Geral da Escola"
-                                value={desempenho.mediaGeral !== null ? desempenho.mediaGeral.toFixed(2).replace('.', ',') : '—'}
-                                sub={`${desempenho.totalNotas.toLocaleString('pt-BR')} notas lançadas`}
+                                value={mediaGeralNum !== null ? mediaGeralNum.toFixed(2).replace('.', ',') : '—'}
+                                sub={`${(desempenho.totalNotas ?? 0).toLocaleString('pt-BR')} notas lançadas`}
                                 tone="brand"
                             />
                             <MiniKpi
@@ -568,7 +642,7 @@ export function EscolaDetailPage() {
                             <MiniKpi
                                 label="Trimestres Consolidados"
                                 value={String(desempenho.evolucaoTrimestres.length)}
-                                sub={desempenho.evolucaoTrimestres.map((t) => `${t.label}: ${t.media.toFixed(1)}`).join(' · ') || 'Aguardando notas'}
+                                sub={desempenho.evolucaoTrimestres.map((t) => `${t.label}: ${Number(t.media || 0).toFixed(1)}`).join(' · ') || 'Aguardando notas'}
                                 tone="brand"
                             />
                         </div>
@@ -601,8 +675,8 @@ export function EscolaDetailPage() {
                                                     {d.tipoComponente}
                                                 </td>
                                                 <td className="px-4 py-3 text-center">
-                                                    <span className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${d.media >= 6 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
-                                                        {d.media.toFixed(1).replace('.', ',')}
+                                                    <span className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${Number(d.media) >= 6 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                                                        {Number.isFinite(Number(d.media)) ? Number(d.media).toFixed(1).replace('.', ',') : '—'}
                                                     </span>
                                                 </td>
                                                 <td className="px-4 py-3 text-center font-mono text-xs text-slate-700">

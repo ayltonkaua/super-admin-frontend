@@ -29,8 +29,16 @@ import {
 } from '@/lib/api';
 import { CentralLayout } from '@/components/CentralLayout';
 
-function formatDate(dateStr: string): string {
-    return new Date(dateStr).toLocaleDateString('pt-BR');
+function formatDate(dateStr?: string | null): string {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr);
+    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
+}
+
+function formatDec(val: unknown): string {
+    if (val === null || val === undefined || val === '') return '—';
+    const n = Number(val);
+    return Number.isFinite(n) ? n.toFixed(1).replace('.', ',') : '—';
 }
 
 export function EscolasPage() {
@@ -55,8 +63,8 @@ export function EscolasPage() {
                 search: search || undefined,
                 limit: 100,
             });
-            setEscolas(data);
-            setTotal(t);
+            setEscolas(Array.isArray(data) ? data : []);
+            setTotal(Number(t) || 0);
         } catch {
             navigate('/login');
         } finally {
@@ -255,8 +263,8 @@ export function EscolasPage() {
                                             <h3 className="font-headline text-base font-bold text-slate-900">
                                                 {escola.nome}
                                             </h3>
-                                            <span className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${statusBadge[escola.status]}`}>
-                                                {escola.status}
+                                            <span className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${statusBadge[escola.status] || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                                                {escola.status || 'ativa'}
                                             </span>
                                             <span
                                                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${
@@ -393,7 +401,7 @@ export function EscolasPage() {
                                     />
                                     <MetricChip
                                         label="Média Notas"
-                                        value={escola.mediaNotas !== null && escola.mediaNotas !== undefined ? escola.mediaNotas.toFixed(1).replace('.', ',') : '—'}
+                                        value={formatDec(escola.mediaNotas)}
                                     />
                                 </div>
                             </div>

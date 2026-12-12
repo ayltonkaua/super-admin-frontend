@@ -272,8 +272,8 @@ export function RankingPage() {
                                                 {escola.alunos_risco_ldb}
                                             </td>
                                             <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-slate-800">
-                                                {escola.media_notas !== null
-                                                    ? escola.media_notas.toFixed(1).replace('.', ',')
+                                                {escola.media_notas !== null && escola.media_notas !== undefined && Number.isFinite(Number(escola.media_notas))
+                                                    ? Number(escola.media_notas).toFixed(1).replace('.', ',')
                                                     : '—'}
                                             </td>
                                             <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-emerald-700">

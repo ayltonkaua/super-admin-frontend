@@ -418,10 +418,11 @@ export const superAdminApi = {
         const res = await request<{
             success: boolean;
             data: Escola[];
-            pagination: { total: number };
+            pagination?: { total?: number };
         }>(`/escolas?${query.toString()}`);
 
-        return { escolas: res.data, total: res.pagination.total };
+        const list = Array.isArray(res.data) ? res.data : [];
+        return { escolas: list, total: res.pagination?.total ?? list.length };
     },
 
     async getEscola(id: string): Promise<Escola> {

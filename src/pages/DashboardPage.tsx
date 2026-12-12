@@ -90,22 +90,46 @@ export function DashboardPage() {
         );
     }
 
+    const buscaAtiva = stats.buscaAtiva || {
+        total: 0,
+        abertos: 0,
+        recuperados: 0,
+        criticosSemContato: 0,
+        taxaRecuperacao: 0,
+        barreiras: [],
+    };
+    const desempenho = stats.desempenho || {
+        mediaRede: null,
+        alunosComNotas: 0,
+        percentualNotasAbaixo6: 0,
+    };
+    const comparativoEscolas = Array.isArray(stats.comparativoEscolas)
+        ? stats.comparativoEscolas
+        : [];
+    const escolasSemChamadaHoje = Array.isArray(stats.escolasSemChamadaHoje)
+        ? stats.escolasSemChamadaHoje
+        : [];
+    const mediaRedeNum =
+        desempenho.mediaRede !== null && desempenho.mediaRede !== undefined && Number.isFinite(Number(desempenho.mediaRede))
+            ? Number(desempenho.mediaRede)
+            : null;
+
     const trendData = (stats.tendencia7dias || []).map((d) => ({
         name: d.label,
-        frequencia: d.percentual,
-        presencas: d.presencas,
-        faltas: d.faltas,
+        frequencia: Number(d.percentual) || 0,
+        presencas: Number(d.presencas) || 0,
+        faltas: Number(d.faltas) || 0,
     }));
 
-    const compChartData = (stats.comparativoEscolas || []).slice(0, 10).map((e) => ({
+    const compChartData = comparativoEscolas.slice(0, 10).map((e) => ({
         nome: e.nome.length > 18 ? `${e.nome.slice(0, 18)}…` : e.nome,
         fullNome: e.nome,
-        mes: e.percentualMes,
-        siepe: e.percentualSiepe ?? 0,
+        mes: Number(e.percentualMes) || 0,
+        siepe: Number(e.percentualSiepe ?? 0) || 0,
     }));
 
-    const escolasAbaixo75 = (stats.comparativoEscolas || []).filter(
-        (e) => e.percentualMes > 0 && e.percentualMes < 75
+    const escolasAbaixo75 = comparativoEscolas.filter(
+        (e) => Number(e.percentualMes) > 0 && Number(e.percentualMes) < 75
     );
 
     return (
@@ -143,46 +167,42 @@ export function DashboardPage() {
                 <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                     <KpiCard
                         title="Frequência Hoje"
-                        value={`${stats.percentualFrequenciaHoje}%`}
-                        subtitle={`${stats.turmasComChamadaHoje}/${stats.totalTurmas} turmas com chamada · ${stats.presencasHoje}P / ${stats.faltasHoje}F`}
+                        value={`${stats.percentualFrequenciaHoje ?? 0}%`}
+                        subtitle={`${stats.turmasComChamadaHoje ?? 0}/${stats.totalTurmas ?? 0} turmas com chamada · ${stats.presencasHoje ?? 0}P / ${stats.faltasHoje ?? 0}F`}
                         icon={Activity}
-                        accent={stats.percentualFrequenciaHoje >= 75 ? 'emerald' : 'amber'}
+                        accent={(stats.percentualFrequenciaHoje ?? 0) >= 75 ? 'emerald' : 'amber'}
                     />
                     <KpiCard
                         title="Frequência no Mês"
-                        value={`${stats.percentualFrequenciaMes}%`}
-                        subtitle={`${stats.presencasMes.toLocaleString('pt-BR')} presentes · ${stats.justificadasMes.toLocaleString('pt-BR')} justificadas`}
+                        value={`${stats.percentualFrequenciaMes ?? 0}%`}
+                        subtitle={`${(stats.presencasMes ?? 0).toLocaleString('pt-BR')} presentes · ${(stats.justificadasMes ?? 0).toLocaleString('pt-BR')} justificadas`}
                         icon={BarChart3}
-                        accent={stats.percentualFrequenciaMes >= 75 ? 'brand' : 'red'}
+                        accent={(stats.percentualFrequenciaMes ?? 0) >= 75 ? 'brand' : 'red'}
                     />
                     <KpiCard
                         title="Alunos em Risco LDB (< 75%)"
-                        value={stats.alunosEmRisco.toLocaleString('pt-BR')}
-                        subtitle={`${stats.alunosRiscoPeDeMeia} beneficiário(s) Pé-de-Meia abaixo de 80%`}
+                        value={(stats.alunosEmRisco ?? 0).toLocaleString('pt-BR')}
+                        subtitle={`${stats.alunosRiscoPeDeMeia ?? 0} beneficiário(s) Pé-de-Meia abaixo de 80%`}
                         icon={ShieldAlert}
-                        accent={stats.alunosEmRisco > 0 ? 'red' : 'emerald'}
+                        accent={(stats.alunosEmRisco ?? 0) > 0 ? 'red' : 'emerald'}
                     />
                     <KpiCard
                         title="Busca Ativa Escolar"
-                        value={`${stats.buscaAtiva.abertos} ativos`}
-                        subtitle={`${stats.buscaAtiva.recuperados} recuperados (${stats.buscaAtiva.taxaRecuperacao}%) · ${stats.buscaAtiva.criticosSemContato} sem 1º contato`}
+                        value={`${buscaAtiva.abertos} ativos`}
+                        subtitle={`${buscaAtiva.recuperados} recuperados (${buscaAtiva.taxaRecuperacao}%) · ${buscaAtiva.criticosSemContato} sem 1º contato`}
                         icon={HeartHandshake}
-                        accent={stats.buscaAtiva.criticosSemContato > 0 ? 'amber' : 'emerald'}
+                        accent={buscaAtiva.criticosSemContato > 0 ? 'amber' : 'emerald'}
                     />
                     <KpiCard
                         title="Média Acadêmica da Rede"
                         value={
-                            stats.desempenho.mediaRede !== null
-                                ? stats.desempenho.mediaRede.toFixed(1).replace('.', ',')
+                            mediaRedeNum !== null
+                                ? mediaRedeNum.toFixed(1).replace('.', ',')
                                 : '—'
                         }
-                        subtitle={`${stats.desempenho.percentualNotasAbaixo6}% das notas abaixo de 6,0 (${stats.desempenho.alunosComNotas} alunos)`}
+                        subtitle={`${desempenho.percentualNotasAbaixo6}% das notas abaixo de 6,0 (${desempenho.alunosComNotas} alunos)`}
                         icon={GraduationCap}
-                        accent={
-                            stats.desempenho.mediaRede !== null && stats.desempenho.mediaRede >= 6
-                                ? 'brand'
-                                : 'amber'
-                        }
+                        accent={mediaRedeNum !== null && mediaRedeNum >= 6 ? 'brand' : 'amber'}
                     />
                     <KpiCard
                         title="Rede Monitorada"
@@ -194,11 +214,11 @@ export function DashboardPage() {
                 </section>
 
                 {/* Central de Alertas Prioritários */}
-                {(stats.escolasSemChamadaHoje.length > 0 ||
+                {(escolasSemChamadaHoje.length > 0 ||
                     escolasAbaixo75.length > 0 ||
-                    stats.buscaAtiva.criticosSemContato > 0) && (
+                    buscaAtiva.criticosSemContato > 0) && (
                     <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {stats.escolasSemChamadaHoje.length > 0 && (
+                        {escolasSemChamadaHoje.length > 0 && (
                             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
                                 <div className="flex items-center gap-2.5">
                                     <div className="p-2 rounded-xl bg-amber-100 text-amber-700">
@@ -206,7 +226,7 @@ export function DashboardPage() {
                                     </div>
                                     <div>
                                         <h2 className="font-headline text-sm font-bold text-amber-950">
-                                            Escolas sem chamada registrada hoje ({stats.escolasSemChamadaHoje.length})
+                                            Escolas sem chamada registrada hoje ({escolasSemChamadaHoje.length})
                                         </h2>
                                         <p className="text-xs text-amber-800/80">
                                             Clique em uma unidade para inspecionar a adesão por turma.
@@ -214,7 +234,7 @@ export function DashboardPage() {
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    {stats.escolasSemChamadaHoje.slice(0, 8).map((e) => (
+                                    {escolasSemChamadaHoje.slice(0, 8).map((e) => (
                                         <Link
                                             key={e.id}
                                             to={`/escolas/${e.id}`}
@@ -228,7 +248,7 @@ export function DashboardPage() {
                             </div>
                         )}
 
-                        {(escolasAbaixo75.length > 0 || stats.buscaAtiva.criticosSemContato > 0) && (
+                        {(escolasAbaixo75.length > 0 || buscaAtiva.criticosSemContato > 0) && (
                             <div className="rounded-2xl border border-red-200 bg-red-50/70 p-5 space-y-3">
                                 <div className="flex items-center gap-2.5">
                                     <div className="p-2 rounded-xl bg-red-100 text-red-700">
@@ -239,7 +259,7 @@ export function DashboardPage() {
                                             Alertas Críticos de Frequência & Busca Ativa
                                         </h2>
                                         <p className="text-xs text-red-800/80">
-                                            {stats.buscaAtiva.criticosSemContato} caso(s) de alto risco aguardando primeiro contato na rede.
+                                            {buscaAtiva.criticosSemContato} caso(s) de alto risco aguardando primeiro contato na rede.
                                         </p>
                                     </div>
                                 </div>
@@ -322,14 +342,14 @@ export function DashboardPage() {
                                 Motivos registrados nos casos de Busca Ativa da rede
                             </p>
 
-                            {stats.buscaAtiva.barreiras.length === 0 ? (
+                            {(buscaAtiva.barreiras || []).length === 0 ? (
                                 <p className="py-12 text-center text-xs text-slate-400">
                                     Nenhuma barreira registrada ainda.
                                 </p>
                             ) : (
                                 <div className="space-y-3">
-                                    {stats.buscaAtiva.barreiras.map((b) => {
-                                        const maxQtd = stats.buscaAtiva.barreiras[0]?.quantidade || 1;
+                                    {(buscaAtiva.barreiras || []).map((b) => {
+                                        const maxQtd = buscaAtiva.barreiras[0]?.quantidade || 1;
                                         const pct = Math.round((b.quantidade / maxQtd) * 100);
                                         return (
                                             <div key={b.barreira}>
@@ -355,9 +375,9 @@ export function DashboardPage() {
                         </div>
 
                         <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                            <span>Total de casos: <strong className="text-slate-800">{stats.buscaAtiva.total}</strong></span>
+                            <span>Total de casos: <strong className="text-slate-800">{buscaAtiva.total}</strong></span>
                             <span className="font-semibold text-emerald-700">
-                                {stats.buscaAtiva.taxaRecuperacao}% recuperados
+                                {buscaAtiva.taxaRecuperacao}% recuperados
                             </span>
                         </div>
                     </div>
@@ -430,47 +450,47 @@ export function DashboardPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {stats.comparativoEscolas.map((escola) => (
+                                {comparativoEscolas.map((escola) => (
                                     <tr key={escola.id} className="hover:bg-slate-50/70 transition-colors">
                                         <td className="px-5 py-3.5 font-semibold text-slate-900">
                                             {escola.nome}
                                         </td>
                                         <td className="px-4 py-3.5 text-center font-mono text-xs text-slate-600 tabular-nums">
-                                            {escola.totalAlunos}
+                                            {escola.totalAlunos ?? 0}
                                         </td>
                                         <td className="px-4 py-3.5 text-center">
                                             <span
                                                 className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                                                    escola.percentualMes >= 85
+                                                    Number(escola.percentualMes) >= 85
                                                         ? 'bg-emerald-50 text-emerald-700'
-                                                        : escola.percentualMes >= 75
+                                                        : Number(escola.percentualMes) >= 75
                                                           ? 'bg-sky-50 text-sky-700'
                                                           : 'bg-red-50 text-red-700'
                                                 }`}
                                             >
-                                                {escola.percentualMes}%
+                                                {escola.percentualMes ?? 0}%
                                             </span>
                                         </td>
                                         <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-slate-700 tabular-nums">
-                                            {escola.percentualSiepe !== null ? `${escola.percentualSiepe}%` : '—'}
+                                            {escola.percentualSiepe !== null && escola.percentualSiepe !== undefined ? `${escola.percentualSiepe}%` : '—'}
                                         </td>
                                         <td className="px-4 py-3.5 text-center">
                                             <span
                                                 className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                                                    escola.alunosRiscoLdb > 0
+                                                    (escola.alunosRiscoLdb ?? 0) > 0
                                                         ? 'bg-red-50 text-red-700'
                                                         : 'bg-emerald-50 text-emerald-700'
                                                 }`}
                                             >
-                                                {escola.alunosRiscoLdb}
+                                                {escola.alunosRiscoLdb ?? 0}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3.5 text-center font-mono text-xs text-slate-700 tabular-nums">
-                                            {escola.casosBuscaAtivaAbertos} abertos
+                                            {escola.casosBuscaAtivaAbertos ?? 0} abertos
                                         </td>
                                         <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-slate-800 tabular-nums">
-                                            {escola.mediaNotas !== null
-                                                ? escola.mediaNotas.toFixed(1).replace('.', ',')
+                                            {escola.mediaNotas !== null && escola.mediaNotas !== undefined && Number.isFinite(Number(escola.mediaNotas))
+                                                ? Number(escola.mediaNotas).toFixed(1).replace('.', ',')
                                                 : '—'}
                                         </td>
                                         <td className="px-5 py-3.5 text-right">
@@ -484,7 +504,7 @@ export function DashboardPage() {
                                         </td>
                                     </tr>
                                 ))}
-                                {stats.comparativoEscolas.length === 0 && (
+                                {comparativoEscolas.length === 0 && (
                                     <tr>
                                         <td colSpan={8} className="px-6 py-12 text-center text-xs text-slate-400">
                                             Nenhuma escola ativa vinculada ao escopo atual.

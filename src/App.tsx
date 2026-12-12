@@ -11,6 +11,7 @@ import { EscolasPage } from '@/pages/EscolasPage';
 import { RankingPage } from '@/pages/RankingPage';
 import { EscolaDetailPage } from '@/pages/EscolaDetailPage';
 import { GerenciasPage } from '@/pages/GerenciasPage';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
     const token = getToken();
@@ -22,8 +23,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
     return (
-        <BrowserRouter>
-            <Routes>
+        <ErrorBoundary>
+            <BrowserRouter>
+                <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route
                     path="/"
@@ -65,8 +67,9 @@ export default function App() {
                         </ProtectedRoute>
                     }
                 />
-                <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-        </BrowserRouter>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+            </BrowserRouter>
+        </ErrorBoundary>
     );
 }
