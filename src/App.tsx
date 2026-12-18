@@ -11,6 +11,7 @@ import { EscolasPage } from '@/pages/EscolasPage';
 import { RankingPage } from '@/pages/RankingPage';
 import { EscolaDetailPage } from '@/pages/EscolaDetailPage';
 import { GerenciasPage } from '@/pages/GerenciasPage';
+import { ProfessoresAvulsosPage } from '@/pages/ProfessoresAvulsosPage';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -64,6 +65,14 @@ export default function App() {
                     element={
                         <ProtectedRoute>
                             <GerenciasPage />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/professores"
+                    element={
+                        <ProtectedRoute>
+                            <ProfessoresAvulsosPage />
                         </ProtectedRoute>
                     }
                 />

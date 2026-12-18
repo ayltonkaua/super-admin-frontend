@@ -11,6 +11,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     Activity,
     Building2,
+    GraduationCap,
     LogOut,
     Network,
     ShieldCheck,
@@ -60,7 +61,10 @@ export function CentralLayout({
         { label: 'Escolas', path: '/escolas', icon: Building2 },
         { label: 'Ranking', path: '/ranking', icon: Trophy },
         ...(isSuperAdmin
-            ? [{ label: 'Gerências', path: '/gerencias', icon: Network }]
+            ? [
+                  { label: 'Professores', path: '/professores', icon: GraduationCap },
+                  { label: 'Gerências', path: '/gerencias', icon: Network },
+              ]
             : []),
     ];
 

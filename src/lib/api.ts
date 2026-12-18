@@ -547,4 +547,44 @@ export const superAdminApi = {
     async removeGerenciaUsuario(gerenciaId: string, linkId: string): Promise<void> {
         await request(`/gerencias/${gerenciaId}/usuarios/${linkId}`, { method: 'DELETE' });
     },
+
+    // Professores Avulsos (Super Admin)
+    async getProfessoresAvulsos(params?: {
+        status?: 'pendente' | 'ativo' | 'bloqueado';
+        search?: string;
+    }): Promise<{ success: boolean; data: ProfessorAvulsoItem[] }> {
+        const qs = new URLSearchParams();
+        if (params?.status) qs.set('status', params.status);
+        if (params?.search) qs.set('search', params.search);
+        const suffix = qs.toString() ? `?${qs}` : '';
+        return request(`/professores${suffix}`);
+    },
+
+    async updateProfessorAvulsoStatus(
+        userId: string,
+        status: 'pendente' | 'ativo' | 'bloqueado',
+        observacao?: string
+    ): Promise<void> {
+        await request(`/professores/${userId}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status, observacao }),
+        });
+    },
+
+    async deleteProfessorAvulso(userId: string): Promise<void> {
+        await request(`/professores/${userId}`, { method: 'DELETE' });
+    },
 };
+
+export interface ProfessorAvulsoItem {
+    id: string;
+    user_id: string;
+    nome: string;
+    email: string;
+    status: 'pendente' | 'ativo' | 'bloqueado';
+    observacao?: string | null;
+    aprovado_por?: string | null;
+    aprovado_em?: string | null;
+    criado_em: string;
+    atualizado_em: string;
+}
